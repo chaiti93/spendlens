@@ -1,6 +1,31 @@
-import { categoriseSpending, UNCATEGORISED, type Categorised } from './categories'
+import { categorise, UNCATEGORISED, type Categorised } from './categories'
 import type { Cents } from './money'
 import type { Statement } from './statement'
+
+export interface SpendingLine extends Categorised {
+  /** `${statementId}#${position on statement}`, stable across re-imports */
+  ref: string
+  /** Large, unusual payment kept apart from everyday spending */
+  oneOff: boolean
+}
+
+/** What the user has said about one-offs: ref -> true (is one) / false (is not). */
+export type OneOffChoices = ReadonlyMap<string, boolean>
+
+/** A payment counts as a one-off from this size, unless the user says otherwise. */
+export const ONE_OFF_MIN: Cents = 15000
+
+/** Spending lines of a statement (card payments left out), categorised and marked. */
+export function spendingLines(statement: Statement, overrides: ReadonlyMap<string, string>, oneOffs: OneOffChoices = new Map()): SpendingLine[] {
+  const lines: SpendingLine[] = []
+  statement.transactions.forEach((t, i) => {
+    if (t.kind === 'payment') return
+    const ref = `${statement.id}#${i}`
+    const auto = t.kind === 'purchase' && t.amount >= ONE_OFF_MIN
+    lines.push({ ...categorise(t, overrides), ref, oneOff: oneOffs.get(ref) ?? auto })
+  })
+  return lines
+}
 
 export interface Bucket {
   key: string
@@ -25,7 +50,7 @@ export interface MonthAnalysis {
   periodStart: string
   periodEnd: string
   /** Every spending line (purchases, refunds, fees), categorised */
-  lines: Categorised[]
+  lines: SpendingLine[]
   /** Net spend: purchases minus refunds plus fees */
   total: Cents
   purchaseCount: number
@@ -58,8 +83,8 @@ export function group<T>(items: T[], key: (t: T) => string, label: (t: T) => str
   return [...map.values()].sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label))
 }
 
-export function analyseMonth(statement: Statement, overrides: ReadonlyMap<string, string>): MonthAnalysis {
-  const lines = categoriseSpending(statement.transactions, overrides)
+export function analyseMonth(statement: Statement, overrides: ReadonlyMap<string, string>, oneOffs: OneOffChoices = new Map()): MonthAnalysis {
+  const lines = spendingLines(statement, overrides, oneOffs)
   const total = lines.reduce((a, l) => a + l.amount, 0)
   const purchases = lines.filter((l) => l.kind === 'purchase')
 

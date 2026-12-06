@@ -12,6 +12,7 @@
 
   /* Charts: one series colour, recessive chrome, a one-hue sequential ramp (light -> dark). */
   --series-1: #2a78d6;
+  --series-2: #eb6834;
   --mark-muted: #c3c2b7;
   --grid: #e1e0d9;
   --axis: #898781;
@@ -54,6 +55,7 @@
     --info: #9fb0c2;
 
     --series-1: #3987e5;
+    --series-2: #d95926;
     --mark-muted: #4a4a46;
     --grid: #2c2c2a;
     --axis: #898781;

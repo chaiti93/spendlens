@@ -2,7 +2,17 @@
   import { onMount } from 'svelte'
   import { exportBackup, importBackup } from './lib/backup'
   import { checkSeries, checkStatement, type CheckResult } from './lib/checks'
-  import { deleteAll, deleteStatement, loadAllStatements, loadOverrides, requestPersistentStorage, setOverride, SpendLensDB } from './lib/db'
+  import {
+    deleteAll,
+    deleteStatement,
+    loadAllStatements,
+    loadOneOffs,
+    loadOverrides,
+    requestPersistentStorage,
+    setOneOff,
+    setOverride,
+    SpendLensDB,
+  } from './lib/db'
   import { formatEuro } from './lib/money'
   import StatementCard from './lib/StatementCard.svelte'
 
@@ -11,7 +21,8 @@
   type Loaded = Awaited<ReturnType<typeof loadAllStatements>>[number]
   let statements = $state<Loaded[]>([])
   let overrides = $state(new Map<string, string>())
-  let view = $state<'dashboard' | 'statements'>('dashboard')
+  let oneOffs = $state(new Map<string, boolean>())
+  let view = $state<'month' | 'trends' | 'statements'>('month')
   let busy = $state(false)
   let messages = $state<{ kind: 'ok' | 'error'; text: string }[]>([])
   let pdfInput: HTMLInputElement
@@ -25,7 +36,12 @@
   )
 
   async function refresh() {
-    ;[statements, overrides] = await Promise.all([loadAllStatements(db), loadOverrides(db)])
+    ;[statements, overrides, oneOffs] = await Promise.all([loadAllStatements(db), loadOverrides(db), loadOneOffs(db)])
+  }
+
+  async function markOneOff(ref: string, oneOff: boolean) {
+    await setOneOff(db, ref, oneOff)
+    oneOffs = await loadOneOffs(db)
   }
 
   async function setCategory(merchantKey: string, category: string) {
@@ -140,16 +156,21 @@
 
   {#if statements.length}
     <nav aria-label="Views">
-      <button aria-pressed={view === 'dashboard'} onclick={() => (view = 'dashboard')}>Dashboard</button>
+      <button aria-pressed={view === 'month'} onclick={() => (view = 'month')}>Month</button>
+      <button aria-pressed={view === 'trends'} onclick={() => (view = 'trends')}>Trends</button>
       <button aria-pressed={view === 'statements'} onclick={() => (view = 'statements')}>
-        Statements{issueTotal ? ` · ${issueTotal} to check` : ''}
+        Statements{issueTotal ? ` · ${issueTotal}` : ''}
       </button>
     </nav>
   {/if}
 
-  {#if view === 'dashboard' && statements.length}
+  {#if view === 'month' && statements.length}
     {#await import('./lib/Dashboard.svelte') then { default: Dashboard }}
       <Dashboard {statements} {overrides} onSetCategory={setCategory} />
+    {/await}
+  {:else if view === 'trends' && statements.length}
+    {#await import('./lib/Trends.svelte') then { default: Trends }}
+      <Trends {statements} {overrides} {oneOffs} onSetOneOff={markOneOff} />
     {/await}
   {:else}
   {#if seriesIssues.length}
@@ -223,7 +244,7 @@
   }
   nav {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
     margin-top: 1rem;
     padding: 4px;

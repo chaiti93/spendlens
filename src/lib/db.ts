@@ -22,10 +22,18 @@ export interface CategoryOverride {
   updatedAt: string
 }
 
+/** The user's answer to "is this payment a one-off?", where it differs from the automatic guess. */
+export interface OneOffChoice {
+  /** Spending line ref: `${statementId}#${position}` */
+  ref: string
+  oneOff: boolean
+}
+
 export class SpendLensDB extends Dexie {
   statements!: EntityTable<StoredStatement, 'id'>
   transactions!: EntityTable<StoredTransaction, 'id'>
   overrides!: EntityTable<CategoryOverride, 'merchantKey'>
+  oneOffs!: EntityTable<OneOffChoice, 'ref'>
 
   constructor(name = 'spendlens') {
     super(name)
@@ -36,7 +44,19 @@ export class SpendLensDB extends Dexie {
     this.version(2).stores({
       overrides: 'merchantKey, category',
     })
+    this.version(3).stores({
+      oneOffs: 'ref',
+    })
   }
+}
+
+export async function loadOneOffs(db: SpendLensDB): Promise<Map<string, boolean>> {
+  const rows = await db.oneOffs.toArray()
+  return new Map(rows.map((r) => [r.ref, r.oneOff]))
+}
+
+export async function setOneOff(db: SpendLensDB, ref: string, oneOff: boolean): Promise<void> {
+  await db.oneOffs.put({ ref, oneOff })
 }
 
 export async function loadOverrides(db: SpendLensDB): Promise<Map<string, string>> {
@@ -96,17 +116,19 @@ export async function loadAllStatements(db: SpendLensDB) {
 }
 
 export async function deleteStatement(db: SpendLensDB, id: string): Promise<void> {
-  await db.transaction('rw', db.statements, db.transactions, async () => {
+  await db.transaction('rw', db.statements, db.transactions, db.oneOffs, async () => {
     await db.transactions.where('statementId').equals(id).delete()
+    await db.oneOffs.filter((o) => o.ref.startsWith(`${id}#`)).delete()
     await db.statements.delete(id)
   })
 }
 
 export async function deleteAll(db: SpendLensDB): Promise<void> {
-  await db.transaction('rw', db.statements, db.transactions, db.overrides, async () => {
+  await db.transaction('rw', [db.statements, db.transactions, db.overrides, db.oneOffs], async () => {
     await db.transactions.clear()
     await db.statements.clear()
     await db.overrides.clear()
+    await db.oneOffs.clear()
   })
 }
 

@@ -29,6 +29,7 @@ describe('normaliseMerchant', () => {
     ['Rest. Beispielhaus 10', 'Rest. Beispielhaus'],
     ['DB Vertrieb GmbH', 'Deutsche Bahn'],
     ['C & A', 'C & A'],
+    ['UFA-PALAST STUTTGART', 'Ufa-Palast Stuttgart'],
     ['GUTSCHRIFT PayPal_*Beispiel Shop', 'Beispiel Shop'],
     ['Musterladen - Usd 12,34 (kurs 1,1000)', 'Musterladen'],
     ['Beispiel Cafe - Chf 8,50 (kurs 0,94', 'Beispiel Cafe'],

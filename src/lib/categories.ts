@@ -49,7 +49,16 @@ function titleCase(text: string): string {
   if (text !== text.toUpperCase()) return text
   return text
     .split(' ')
-    .map((w) => (KEEP_UPPER.has(w) ? w : w === 'GMBH' ? 'GmbH' : w.charAt(0) + w.slice(1).toLowerCase()))
+    .map((w) =>
+      KEEP_UPPER.has(w)
+        ? w
+        : w === 'GMBH'
+          ? 'GmbH'
+          : w
+              .split('-')
+              .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+              .join('-'),
+    )
     .join(' ')
 }
 
@@ -135,9 +144,4 @@ export function categorise(tx: Transaction, overrides: ReadonlyMap<string, strin
   for (const [re, category] of RULES) if (names.some((n) => re.test(n))) return { ...base, category, categorySource: 'rule' }
   for (const [re, category] of HINTS) if (names.some((n) => re.test(n))) return { ...base, category, categorySource: 'hint' }
   return { ...base, category: UNCATEGORISED, categorySource: 'none' }
-}
-
-/** Spending lines only: payments into the card are not spending. */
-export function categoriseSpending(transactions: Transaction[], overrides: ReadonlyMap<string, string>): Categorised[] {
-  return transactions.filter((t) => t.kind !== 'payment').map((t) => categorise(t, overrides))
 }

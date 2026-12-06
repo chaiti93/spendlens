@@ -3,7 +3,18 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fixture from '../../fixtures/advanzia-synthetic.items.json'
 import { BackupError, exportBackup, importBackup, validateBackup } from './backup'
-import { deleteAll, deleteStatement, listStatements, loadOverrides, loadStatement, saveStatement, setOverride, SpendLensDB } from './db'
+import {
+  deleteAll,
+  deleteStatement,
+  listStatements,
+  loadOneOffs,
+  loadOverrides,
+  loadStatement,
+  saveStatement,
+  setOneOff,
+  setOverride,
+  SpendLensDB,
+} from './db'
 import { parseStatement, UnsupportedStatementError } from './importer'
 import type { TextItem } from './pdf/extract'
 import type { Statement } from './statement'
@@ -75,26 +86,44 @@ describe('schema upgrade', () => {
 })
 
 describe('backup', () => {
-  it('exports and restores everything, including merchant categories', async () => {
+  it('exports and restores everything, including categories and one-off choices', async () => {
     await saveStatement(db, may, { fileName: 'may.pdf' })
     await saveStatement(db, june, { fileName: 'june.pdf' })
     await setOverride(db, 'ckn.nord', 'Shopping')
+    await setOneOff(db, `${june.id}#24`, false)
     const backup = JSON.parse(JSON.stringify(await exportBackup(db)))
-    expect(backup).toMatchObject({ app: 'spendlens', version: 2, overrides: [{ merchantKey: 'ckn.nord', category: 'Shopping' }] })
+    expect(backup).toMatchObject({
+      app: 'spendlens',
+      version: 3,
+      overrides: [{ merchantKey: 'ckn.nord', category: 'Shopping' }],
+      oneOffs: [{ ref: `${june.id}#24`, oneOff: false }],
+    })
 
     await deleteAll(db)
     expect(await loadOverrides(db)).toEqual(new Map())
+    expect(await loadOneOffs(db)).toEqual(new Map())
     expect(await importBackup(db, backup)).toEqual({ added: 2, replaced: 0 })
     expect(await loadStatement(db, june.id)).toEqual(backup.statements[0])
     expect(await loadOverrides(db)).toEqual(new Map([['ckn.nord', 'Shopping']]))
+    expect(await loadOneOffs(db)).toEqual(new Map([[`${june.id}#24`, false]]))
     expect(await importBackup(db, backup)).toEqual({ added: 0, replaced: 2 })
   })
 
-  it('still restores version 1 backups, which had no categories', async () => {
+  it("drops a statement's one-off choices when the statement is deleted", async () => {
+    await saveStatement(db, may, { fileName: 'may.pdf' })
     await saveStatement(db, june, { fileName: 'june.pdf' })
-    const { overrides: _o, ...v1 } = JSON.parse(JSON.stringify(await exportBackup(db)))
+    await setOneOff(db, `${june.id}#1`, true)
+    await setOneOff(db, `${may.id}#1`, true)
+    await deleteStatement(db, june.id)
+    expect([...(await loadOneOffs(db)).keys()]).toEqual([`${may.id}#1`])
+  })
+
+  it('still restores version 1 and 2 backups', async () => {
+    await saveStatement(db, june, { fileName: 'june.pdf' })
+    const { overrides: _o, oneOffs: _x, ...v1 } = JSON.parse(JSON.stringify(await exportBackup(db)))
     await deleteAll(db)
     expect(await importBackup(db, { ...v1, version: 1 })).toEqual({ added: 1, replaced: 0 })
+    expect(await importBackup(db, { ...v1, version: 2, overrides: [] })).toEqual({ added: 0, replaced: 1 })
   })
 
   it('rejects files that are not a valid backup without touching storage', async () => {
