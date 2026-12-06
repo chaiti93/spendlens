@@ -4,6 +4,10 @@ A private, phone-first web app that reads credit-card statement PDFs, checks
 that they add up, and shows where the money went. Everything runs on your
 device: no backend, no analytics, nothing uploaded.
 
+**Use it:** https://chaiti93.github.io/spendlens/ — on Android choose
+"Install app" in Chrome's menu; on iPhone use Share → "Add to Home Screen".
+It works offline once opened.
+
 Status: early. In place: the Advanzia (Gebührenfrei Mastercard) statement
 parser and checks, on-device storage with JSON backup, rule-based categories
 you can correct once per merchant, a monthly dashboard, and trends across
