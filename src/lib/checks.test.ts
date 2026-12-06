@@ -16,7 +16,7 @@ function statement(overrides: Partial<Statement>): Statement {
     closingBalance: 5000,
     creditLimit: 100000,
     available: 95000,
-    minimumPayment: 150,
+    minimumPayment: 3000,
     dueDate: '2026-12-21',
     summaryBalance: 5000,
     transactions: [
@@ -41,9 +41,15 @@ describe('money', () => {
 })
 
 describe('checkStatement', () => {
-  it('rounds the minimum up to the next cent', () => {
+  it('takes 3% rounded up to the next cent', () => {
     expect(expectedMinimum(204279)).toBe(6129) // 61.2837
-    expect(expectedMinimum(10000)).toBe(300)
+    expect(expectedMinimum(100001)).toBe(3001) // 30.0003
+  })
+
+  it('asks for at least €30, or the whole balance if that is less', () => {
+    expect(expectedMinimum(99999)).toBe(3000) // 3% would be 29.9997
+    expect(expectedMinimum(51240)).toBe(3000)
+    expect(expectedMinimum(1999)).toBe(1999)
     expect(expectedMinimum(0)).toBe(0)
   })
 
@@ -60,7 +66,7 @@ describe('checkStatement', () => {
       closingBalance: 10250,
       summaryBalance: 10250,
       available: 89750,
-      minimumPayment: 308,
+      minimumPayment: 3000,
       transactions: [
         { date: '2026-11-05', description: 'EINZAHLUNG', place: '', amount: -5000, kind: 'payment' },
         { date: '2026-11-10', description: 'SHOP', place: 'Hamburg', amount: 5000, kind: 'purchase' },

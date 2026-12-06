@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 // Invented statement in the real layout; regenerate with scripts/make-synthetic-fixture.mjs
 import fixture from '../../../fixtures/advanzia-synthetic.items.json'
-import { checkStatement } from '../checks'
+import { checkSeries, checkStatement } from '../checks'
 import { extractTextItems } from '../pdf/extract'
 import type { TextItem } from '../pdf/extract'
 import { isAdvanzia, parseAdvanzia } from './advanzia'
@@ -71,5 +71,14 @@ describe.skipIf(!privatePdfs.length)('real statements (local only)', () => {
     expect(real.warnings).toEqual([])
     expect(real.transactions.length).toBeGreaterThan(0)
     expect(checkStatement(real).filter((r) => r.severity === 'error')).toEqual([])
+  })
+
+  it('carries balances over between consecutive statements', async () => {
+    const statements = []
+    for (const file of privatePdfs) {
+      const pdfItems = await extractTextItems(new Uint8Array(readFileSync(new URL(file, privateDir))))
+      if (isAdvanzia(pdfItems)) statements.push(parseAdvanzia(pdfItems))
+    }
+    expect(checkSeries(statements).filter((r) => r.severity !== 'ok')).toEqual([])
   })
 })

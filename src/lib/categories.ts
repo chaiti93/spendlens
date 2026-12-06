@@ -31,6 +31,8 @@ export interface Categorised extends Transaction {
 // Payment processors that prefix the real merchant name.
 const PROCESSOR_PREFIX = /^(?:EDK|UBR|SQ|SUMUP|IZ|ZTL|PAYPAL[_ ]?)\s?\*\s*/i
 const THANKS_SUFFIX = /\s+sagt\s+danke$/i
+// Payments in another currency end with the original amount and rate: " - Usd 19,52 (kurs 1,1309)".
+const FOREIGN_CURRENCY = /\s*-\s*[a-z]{3}\s+[\d.,]+\s*\(kurs\s+[\d.,]+\)?\s*$/i
 // Trailing store numbers, terminal ids and hashes: "302023", "10", "b4ec8".
 const CODE_TOKEN = /^(?:\d+|(?=[a-z]*\d)[a-z0-9]{4,})$/i
 
@@ -56,6 +58,7 @@ export function normaliseMerchant(description: string): string {
   let name = description
     .trim()
     .replace(/^GUTSCHRIFT\s+/i, '') // refund lines repeat the merchant after this word
+    .replace(FOREIGN_CURRENCY, '')
     .replace(PROCESSOR_PREFIX, '')
     .replace(THANKS_SUFFIX, '')
     .replace(/\s+/g, ' ')
@@ -97,10 +100,10 @@ const RULES: [RegExp, string][] = [
   [words('apotheke|pharmacy|arzt|praxis|klinik'), 'Health'],
   // Airline tickets often show as "AIR-" plus a cut-off carrier name.
   [/^air-[a-z]/i, 'Travel & transport'],
-  [words('deutsche bahn|db vertrieb|air[ -]?india|lufthansa|eurowings|ryanair|easyjet|condor|uber|bolt|free ?now|flixbus|taxi|bvg|kvb|vrs|mvg|hvv|sixt|share now|aral|shell|esso|total ?energies'), 'Travel & transport'],
-  [words('ufa-palast|kino|cinemaxx|cineplex|kinotickets|eventim|theater|museum|zoo|steam|playstation|nintendo'), 'Entertainment'],
+  [words('deutsche bahn|db vertrieb|air[ -]?india|lufthansa|eurowings|ryanair|easyjet|wizz ?air|condor|uber|bolt|free ?now|flixbus|taxi|bvg|kvb|vrs|mvg|hvv|sixt|share now|aral|shell|esso|total ?energies|airalo|holafly'), 'Travel & transport'],
+  [words('ufa-palast|kino|cinemaxx|cineplex|kinotickets|eventim|getyourguide|viator|tiqets|theater|museum|zoo|steam|playstation|nintendo'), 'Entertainment'],
   [words('spotify|netflix|disney\\+?|prime video|apple\\.com|icloud|youtube|audible|chatgpt|openai|anthropic'), 'Subscriptions'],
-  [words('b(ä|ae)ckerei|backstube|backwerk|kamps|ditsch|heberer|rest\\.|restaurant|l?osteria|pizzeria|pizza|burger|mcdonald\'?s|kfc|subway|starbucks|caf(é|e)|imbiss|d(ö|oe)ner|sushi|cater\\w*|bistro|kantine'), 'Eating out'],
+  [words('b(ä|ae)ckerei|backstube|backwerk|kamps|ditsch|heberer|le crobag|rest\\.|restaurant|restoran|ristorante|restauracja|l?osteria|pizzeria|pizza|burger|mcdonald\'?s|kfc|subway|starbucks|caf(é|e)|imbiss|d(ö|oe)ner|sushi|cater\\w*|bistro|kantine'), 'Eating out'],
   [words('primark|c ?& ?a|h ?& ?m|zara|tk ?maxx|thalia|lovisa|heinemann|lindt|chocoladefabriken|amazon|zalando|ikea|saturn|media ?markt|decathlon|deichmann|tedi|woolworth'), 'Shopping'],
   [words('t(ü|ue)v|deutsche post|dhl|hermes|dpd|rundfunk|beitragsservice|b(ü|ue)rgeramt'), 'Fees & services'],
   [words('obi|hornbach|bauhaus|toom|stadtwerke|telekom|vodafone|o2'), 'Home & utilities'],
@@ -109,10 +112,10 @@ const RULES: [RegExp, string][] = [
 
 // Layer 4: weaker hint words anywhere in the name, tried only when no rule matched.
 const HINTS: [RegExp, string][] = [
-  [/(weihnachtsmarkt|cafe|grill|kitchen|food|essen|pavillon|express|bar\b)/i, 'Eating out'],
+  [/(weihnachtsmarkt|cafe|grill|kitchen|food|essen|pavillon|express|gelato|kiosk|bar\b)/i, 'Eating out'],
   [/(supermarkt|lebensmittel|markt)/i, 'Groceries'],
   [/(shop|store|laden|mode|fashion|buch)/i, 'Shopping'],
-  [/(hotel|hostel|airbnb|booking|reise|travel|parken|parking)/i, 'Travel & transport'],
+  [/(hotel|hostel|airbnb|booking|reise|travel|parken|parking|shuttle|terminal|airport|flughafen)/i, 'Travel & transport'],
 ]
 
 /**

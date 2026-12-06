@@ -20,9 +20,13 @@ function compare(id: string, label: string, printed: Cents, computed: Cents, det
   return { id, label, printed, computed, severity: printed === computed ? 'ok' : 'error', detail }
 }
 
-/** Minimum payment: 3% of the new balance, rounded up to the next cent. */
+/** Advanzia asks for at least this much, unless the balance itself is smaller. */
+export const MINIMUM_FLOOR: Cents = 3000
+
+/** Minimum payment: 3% of the new balance rounded up to the next cent, but at least €30 (or the whole balance if less). */
 export function expectedMinimum(balance: Cents): Cents {
-  return balance <= 0 ? 0 : Math.ceil((balance * 3) / 100)
+  if (balance <= 0) return 0
+  return Math.min(balance, Math.max(MINIMUM_FLOOR, Math.ceil((balance * 3) / 100)))
 }
 
 /** Checks that only need one statement. */
@@ -40,7 +44,7 @@ export function checkStatement(s: Statement): CheckResult[] {
   )
   results.push(compare('summary-balance', 'Balance in summary box matches NEUER SALDO', s.summaryBalance, s.closingBalance))
   results.push(compare('available', 'Available credit (limit − balance)', s.available, s.creditLimit - s.closingBalance))
-  results.push(compare('minimum', 'Minimum payment (3% of balance)', s.minimumPayment, expectedMinimum(s.closingBalance)))
+  results.push(compare('minimum', 'Minimum payment (3% of balance, at least €30)', s.minimumPayment, expectedMinimum(s.closingBalance)))
 
   const paid = -sum(tx.filter((t) => t.kind === 'payment').map((t) => t.amount))
   results.push({

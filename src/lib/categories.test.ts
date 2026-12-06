@@ -30,6 +30,8 @@ describe('normaliseMerchant', () => {
     ['DB Vertrieb GmbH', 'Deutsche Bahn'],
     ['C & A', 'C & A'],
     ['GUTSCHRIFT PayPal_*Beispiel Shop', 'Beispiel Shop'],
+    ['Musterladen - Usd 12,34 (kurs 1,1000)', 'Musterladen'],
+    ['Beispiel Cafe - Chf 8,50 (kurs 0,94', 'Beispiel Cafe'],
   ])('%s -> %s', (raw, expected) => {
     expect(normaliseMerchant(raw)).toBe(expected)
   })
@@ -62,6 +64,9 @@ describe('categorise', () => {
     ['TUeV Nord - Start', 'Fees & services'],
     ['Spotify P2F3A9C1D7', 'Subscriptions'],
     ['THALIA DEUTSCHLAND 101', 'Shopping'],
+    ['WIZZ AIR 1234567', 'Travel & transport'],
+    ['Restoran Primjer', 'Eating out'],
+    ['GetYourGuide', 'Entertainment'],
   ])('%s -> %s', (description, category) => {
     expect(cat(description)).toMatchObject({ category, categorySource: 'rule' })
   })
