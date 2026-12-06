@@ -10,6 +10,28 @@
   --error: #b3261e;
   --info: #5a6b7d;
 
+  /* Charts: one series colour, recessive chrome, a one-hue sequential ramp (light -> dark). */
+  --series-1: #2a78d6;
+  --mark-muted: #c3c2b7;
+  --grid: #e1e0d9;
+  --axis: #898781;
+  --seq-1: #cde2fb;
+  --seq-2: #9ec5f4;
+  --seq-3: #6da7ec;
+  --seq-4: #3987e5;
+  --seq-5: #256abf;
+  --seq-6: #184f95;
+  --seq-7: #0d366b;
+  /* Text on each ramp step: dark on the pale steps, white on the deep ones. */
+  --seq-ink-1: #0b0b0b;
+  --seq-ink-2: #0b0b0b;
+  --seq-ink-3: #0b0b0b;
+  --seq-ink-4: #ffffff;
+  --seq-ink-5: #ffffff;
+  --seq-ink-6: #ffffff;
+  --seq-ink-7: #ffffff;
+  --empty-cell: #ecebe6;
+
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color-scheme: light dark;
@@ -30,6 +52,27 @@
     --warn: #e0a64f;
     --error: #f08a82;
     --info: #9fb0c2;
+
+    --series-1: #3987e5;
+    --mark-muted: #4a4a46;
+    --grid: #2c2c2a;
+    --axis: #898781;
+    /* On dark, small values recede toward the surface and large ones brighten. */
+    --seq-1: #104281;
+    --seq-2: #184f95;
+    --seq-3: #1c5cab;
+    --seq-4: #256abf;
+    --seq-5: #3987e5;
+    --seq-6: #6da7ec;
+    --seq-7: #9ec5f4;
+    --seq-ink-1: #ffffff;
+    --seq-ink-2: #ffffff;
+    --seq-ink-3: #ffffff;
+    --seq-ink-4: #ffffff;
+    --seq-ink-5: #0b0b0b;
+    --seq-ink-6: #0b0b0b;
+    --seq-ink-7: #0b0b0b;
+    --empty-cell: #262624;
   }
 }
 

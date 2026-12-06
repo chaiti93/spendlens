@@ -4,8 +4,10 @@ A private, phone-first web app that reads credit-card statement PDFs, checks
 that they add up, and shows where the money went. Everything runs on your
 device: no backend, no analytics, nothing uploaded.
 
-Status: early. The Advanzia (Gebührenfrei Mastercard) statement parser and the
-statement checks are in place; storage, dashboard and forecasts come next.
+Status: early. In place: the Advanzia (Gebührenfrei Mastercard) statement
+parser and checks, on-device storage with JSON backup, rule-based categories
+you can correct once per merchant, and a monthly dashboard. Trends across
+months, recurring payments and forecasts come next.
 
 ## Development
 

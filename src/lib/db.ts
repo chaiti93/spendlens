@@ -15,9 +15,17 @@ export interface StoredTransaction extends Transaction {
   seq: number
 }
 
+/** The user's own category for a merchant; always wins over the built-in rules. */
+export interface CategoryOverride {
+  merchantKey: string
+  category: string
+  updatedAt: string
+}
+
 export class SpendLensDB extends Dexie {
   statements!: EntityTable<StoredStatement, 'id'>
   transactions!: EntityTable<StoredTransaction, 'id'>
+  overrides!: EntityTable<CategoryOverride, 'merchantKey'>
 
   constructor(name = 'spendlens') {
     super(name)
@@ -25,7 +33,24 @@ export class SpendLensDB extends Dexie {
       statements: 'id, periodEnd, cardLast4',
       transactions: 'id, statementId, date',
     })
+    this.version(2).stores({
+      overrides: 'merchantKey, category',
+    })
   }
+}
+
+export async function loadOverrides(db: SpendLensDB): Promise<Map<string, string>> {
+  const rows = await db.overrides.toArray()
+  return new Map(rows.map((r) => [r.merchantKey, r.category]))
+}
+
+/** Remember a category for every payment to this merchant, past and future. */
+export async function setOverride(db: SpendLensDB, merchantKey: string, category: string): Promise<void> {
+  await db.overrides.put({ merchantKey, category, updatedAt: new Date().toISOString() })
+}
+
+export async function clearOverride(db: SpendLensDB, merchantKey: string): Promise<void> {
+  await db.overrides.delete(merchantKey)
 }
 
 export interface SaveResult {
@@ -78,9 +103,10 @@ export async function deleteStatement(db: SpendLensDB, id: string): Promise<void
 }
 
 export async function deleteAll(db: SpendLensDB): Promise<void> {
-  await db.transaction('rw', db.statements, db.transactions, async () => {
+  await db.transaction('rw', db.statements, db.transactions, db.overrides, async () => {
     await db.transactions.clear()
     await db.statements.clear()
+    await db.overrides.clear()
   })
 }
 

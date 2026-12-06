@@ -1,7 +1,8 @@
-import { loadAllStatements, saveStatement, type SpendLensDB } from './db'
+import { loadAllStatements, saveStatement, type CategoryOverride, type SpendLensDB } from './db'
 import type { Statement } from './statement'
 
-export const BACKUP_VERSION = 1
+/** v1: statements only. v2: adds the user's merchant categories. */
+export const BACKUP_VERSION = 2
 
 export interface BackupStatement extends Statement {
   importedAt: string
@@ -13,6 +14,7 @@ export interface Backup {
   version: typeof BACKUP_VERSION
   exportedAt: string
   statements: BackupStatement[]
+  overrides: CategoryOverride[]
 }
 
 export class BackupError extends Error {}
@@ -23,6 +25,7 @@ export async function exportBackup(db: SpendLensDB): Promise<Backup> {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     statements: await loadAllStatements(db),
+    overrides: await db.overrides.toArray(),
   }
 }
 
@@ -31,7 +34,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** Check a parsed JSON value looks like a SpendLens backup before touching the database. */
 export function validateBackup(data: unknown): Backup {
   if (!isObject(data) || data.app !== 'spendlens') throw new BackupError('Not a SpendLens backup file.')
-  if (data.version !== BACKUP_VERSION) throw new BackupError(`Unsupported backup version ${String(data.version)}.`)
+  if (data.version !== 1 && data.version !== BACKUP_VERSION) throw new BackupError(`Unsupported backup version ${String(data.version)}.`)
   if (!Array.isArray(data.statements)) throw new BackupError('Backup has no statements list.')
   data.statements.forEach((s, i) => {
     const ok =
@@ -44,12 +47,16 @@ export function validateBackup(data: unknown): Backup {
       s.transactions.every((t) => isObject(t) && typeof t.date === 'string' && typeof t.amount === 'number')
     if (!ok) throw new BackupError(`Statement ${i + 1} in the backup is incomplete.`)
   })
-  return data as unknown as Backup
+  const overrides = data.overrides ?? []
+  if (!Array.isArray(overrides) || !overrides.every((o) => isObject(o) && typeof o.merchantKey === 'string' && typeof o.category === 'string')) {
+    throw new BackupError('Backup has an invalid list of merchant categories.')
+  }
+  return { ...(data as unknown as Backup), version: BACKUP_VERSION, overrides: overrides as CategoryOverride[] }
 }
 
 /**
- * Restore a backup. Statements in the backup replace stored ones with the same id;
- * stored statements that are not in the backup are kept.
+ * Restore a backup. Statements and merchant categories in the backup replace stored
+ * ones with the same id; anything stored that is not in the backup is kept.
  */
 export async function importBackup(db: SpendLensDB, data: unknown): Promise<{ added: number; replaced: number }> {
   const backup = validateBackup(data)
@@ -60,5 +67,6 @@ export async function importBackup(db: SpendLensDB, data: unknown): Promise<{ ad
     if (result.replaced) replaced++
     else added++
   }
+  await db.overrides.bulkPut(backup.overrides)
   return { added, replaced }
 }

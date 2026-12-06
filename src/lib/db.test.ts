@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fixture from '../../fixtures/advanzia-synthetic.items.json'
 import { BackupError, exportBackup, importBackup, validateBackup } from './backup'
-import { deleteAll, deleteStatement, listStatements, loadStatement, saveStatement, SpendLensDB } from './db'
+import { deleteAll, deleteStatement, listStatements, loadOverrides, loadStatement, saveStatement, setOverride, SpendLensDB } from './db'
 import { parseStatement, UnsupportedStatementError } from './importer'
 import type { TextItem } from './pdf/extract'
 import type { Statement } from './statement'
@@ -56,17 +57,44 @@ describe('storage', () => {
   })
 })
 
+describe('schema upgrade', () => {
+  it('keeps statements stored by version 1 when the overrides table is added', async () => {
+    const name = `upgrade-${++n}`
+    const v1 = new Dexie(name)
+    v1.version(1).stores({ statements: 'id, periodEnd, cardLast4', transactions: 'id, statementId, date' })
+    await v1.table('statements').put({ id: 'a', periodEnd: '2026-06-03', cardLast4: '0000' })
+    await v1.table('transactions').put({ id: 'a#0', statementId: 'a', date: '2026-05-10' })
+    v1.close()
+
+    const v2 = new SpendLensDB(name)
+    expect(await v2.statements.count()).toBe(1)
+    expect(await v2.transactions.count()).toBe(1)
+    expect(await v2.overrides.count()).toBe(0)
+    await v2.delete()
+  })
+})
+
 describe('backup', () => {
-  it('exports and restores everything', async () => {
+  it('exports and restores everything, including merchant categories', async () => {
     await saveStatement(db, may, { fileName: 'may.pdf' })
     await saveStatement(db, june, { fileName: 'june.pdf' })
+    await setOverride(db, 'ckn.nord', 'Shopping')
     const backup = JSON.parse(JSON.stringify(await exportBackup(db)))
-    expect(backup).toMatchObject({ app: 'spendlens', version: 1 })
+    expect(backup).toMatchObject({ app: 'spendlens', version: 2, overrides: [{ merchantKey: 'ckn.nord', category: 'Shopping' }] })
 
     await deleteAll(db)
+    expect(await loadOverrides(db)).toEqual(new Map())
     expect(await importBackup(db, backup)).toEqual({ added: 2, replaced: 0 })
     expect(await loadStatement(db, june.id)).toEqual(backup.statements[0])
+    expect(await loadOverrides(db)).toEqual(new Map([['ckn.nord', 'Shopping']]))
     expect(await importBackup(db, backup)).toEqual({ added: 0, replaced: 2 })
+  })
+
+  it('still restores version 1 backups, which had no categories', async () => {
+    await saveStatement(db, june, { fileName: 'june.pdf' })
+    const { overrides: _o, ...v1 } = JSON.parse(JSON.stringify(await exportBackup(db)))
+    await deleteAll(db)
+    expect(await importBackup(db, { ...v1, version: 1 })).toEqual({ added: 1, replaced: 0 })
   })
 
   it('rejects files that are not a valid backup without touching storage', async () => {

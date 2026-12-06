@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { exportBackup, importBackup } from './lib/backup'
   import { checkSeries, checkStatement, type CheckResult } from './lib/checks'
-  import { deleteAll, deleteStatement, loadAllStatements, requestPersistentStorage, SpendLensDB } from './lib/db'
+  import { deleteAll, deleteStatement, loadAllStatements, loadOverrides, requestPersistentStorage, setOverride, SpendLensDB } from './lib/db'
   import { formatEuro } from './lib/money'
   import StatementCard from './lib/StatementCard.svelte'
 
@@ -10,16 +10,28 @@
 
   type Loaded = Awaited<ReturnType<typeof loadAllStatements>>[number]
   let statements = $state<Loaded[]>([])
+  let overrides = $state(new Map<string, string>())
+  let view = $state<'dashboard' | 'statements'>('dashboard')
   let busy = $state(false)
   let messages = $state<{ kind: 'ok' | 'error'; text: string }[]>([])
   let pdfInput: HTMLInputElement
-  let backupInput: HTMLInputElement
+  let backupInput = $state<HTMLInputElement>()
 
   const seriesIssues = $derived(checkSeries(statements).filter((r) => r.severity !== 'ok'))
   const issueCount = (checks: CheckResult[]) => checks.filter((c) => c.severity === 'error' || c.severity === 'warning').length
+  const issueTotal = $derived(
+    statements.reduce((n, s) => n + issueCount(checkStatement(s)), 0) +
+      seriesIssues.filter((r) => r.severity === 'error' || r.severity === 'warning').length,
+  )
 
   async function refresh() {
-    statements = await loadAllStatements(db)
+    ;[statements, overrides] = await Promise.all([loadAllStatements(db), loadOverrides(db)])
+  }
+
+  async function setCategory(merchantKey: string, category: string) {
+    if (!category) return
+    await setOverride(db, merchantKey, category)
+    overrides = await loadOverrides(db)
   }
 
   onMount(refresh)
@@ -64,7 +76,7 @@
 
   function onBackupFile(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0]
-    backupInput.value = ''
+    if (backupInput) backupInput.value = ''
     if (!file) return
     run(async () => {
       let data: unknown
@@ -126,6 +138,20 @@
     </ul>
   {/if}
 
+  {#if statements.length}
+    <nav aria-label="Views">
+      <button aria-pressed={view === 'dashboard'} onclick={() => (view = 'dashboard')}>Dashboard</button>
+      <button aria-pressed={view === 'statements'} onclick={() => (view = 'statements')}>
+        Statements{issueTotal ? ` · ${issueTotal} to check` : ''}
+      </button>
+    </nav>
+  {/if}
+
+  {#if view === 'dashboard' && statements.length}
+    {#await import('./lib/Dashboard.svelte') then { default: Dashboard }}
+      <Dashboard {statements} {overrides} onSetCategory={setCategory} />
+    {/await}
+  {:else}
   {#if seriesIssues.length}
     <section class="series">
       <h2>Across statements</h2>
@@ -157,12 +183,13 @@
     <h2>Your data</h2>
     <div class="row">
       <button disabled={busy || !statements.length} onclick={downloadBackup}>Export backup</button>
-      <button disabled={busy} onclick={() => backupInput.click()}>Restore backup</button>
+      <button disabled={busy} onclick={() => backupInput?.click()}>Restore backup</button>
       <input bind:this={backupInput} type="file" accept="application/json,.json" hidden onchange={onBackupFile} />
       <button class="danger" disabled={busy || !statements.length} onclick={removeAll}>Delete all</button>
     </div>
-    <p class="muted small">The backup is one JSON file with all statements and transactions. Keep it somewhere private.</p>
+    <p class="muted small">The backup is one JSON file with all statements, transactions and your merchant categories. Keep it somewhere private.</p>
   </section>
+  {/if}
 </main>
 
 <style>
@@ -193,6 +220,26 @@
   }
   .actions button {
     width: 100%;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 1rem;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  nav button {
+    border: 0;
+    background: none;
+    min-height: 40px;
+    padding: 0.4rem;
+  }
+  nav button[aria-pressed='true'] {
+    background: var(--bg);
+    font-weight: 600;
   }
   .row {
     display: flex;
